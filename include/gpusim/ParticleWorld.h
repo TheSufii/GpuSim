@@ -15,6 +15,7 @@ public:
     // maxParticles must be a multiple of 256 (thread group size).
     // shaderDir is cached and used for internal (keygen/sort/collision) shaders.
     void Initialize(uint32_t maxParticles, const char* shaderDir);
+    void SetShaderDefines(std::vector<std::string> defines) { m_shaderDefines = std::move(defines); }
 
     // Loads core shaders, adds spawn/update/lifetime/indirect
     // stages and the default billboard render stage. User provides billboard shader.
@@ -92,6 +93,7 @@ private:
 
     bool   m_finalized = false;
     std::string m_shaderDir;
+    std::vector<std::string> m_shaderDefines;
 
     static constexpr uint32_t k_radixBuckets = 256;
     static constexpr uint32_t k_threadGroup = 256;

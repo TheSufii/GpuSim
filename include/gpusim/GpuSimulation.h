@@ -49,7 +49,7 @@ protected:
     void AllocateIndirectBuffer();
     void AllocateEmptyVAO();
 
-    static GLuint LoadComputeShader(const std::string& path);
+    static GLuint LoadComputeShader(const std::string& path, const std::vector<std::string>& defines = {});
 
     struct AuxBuffer { GLuint buffer; uint32_t bindingPoint; };
 

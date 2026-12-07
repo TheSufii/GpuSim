@@ -148,13 +148,13 @@ void GpuSimulation::Render()
     RunRenderStages(ctx);
 }
 
-GLuint GpuSimulation::LoadComputeShader(const std::string& path)
+GLuint GpuSimulation::LoadComputeShader(const std::string& path, const std::vector<std::string>& defines)
 {
 
     // NDEBUG strips the asserts below, so every failure path also has to bail
     // out on its own — otherwise a release build feeds an empty source string
     // to the driver and carries on with a garbage program object.
-    GPUSim::PreprocessResult pp = GPUSim::PreprocessShader(path);
+    GPUSim::PreprocessResult pp = GPUSim::PreprocessShader(path, defines);
     if (!pp.success) {
         std::fprintf(stderr, "GpuSimulation: %s\n", pp.error.c_str());
         assert(false && "compute shader preprocess failed");

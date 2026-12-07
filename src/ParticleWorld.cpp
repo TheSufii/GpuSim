@@ -177,12 +177,12 @@ void ParticleWorld::InitializeUBOs()
 
 void ParticleWorld::LoadInternalShaders()
 {
-    m_keygenShader = LoadComputeShader(m_shaderDir + "particle_sort_keygen.glsl");
-    m_radixCountShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_count.glsl");
-    m_radixPrefixShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_prefix.glsl");
-    m_radixScatterShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_scatter.glsl");
-    m_indirectShader = LoadComputeShader(m_shaderDir + "particle_indirect.glsl");
-    m_collisionShader = LoadComputeShader(m_shaderDir + "particle_collision.glsl");
+    m_keygenShader = LoadComputeShader(m_shaderDir + "particle_sort_keygen.glsl", m_shaderDefines);
+    m_radixCountShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_count.glsl", m_shaderDefines);
+    m_radixPrefixShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_prefix.glsl", m_shaderDefines);
+    m_radixScatterShader = LoadComputeShader(m_shaderDir + "particle_sort_radix_scatter.glsl", m_shaderDefines);
+    m_indirectShader = LoadComputeShader(m_shaderDir + "particle_indirect.glsl", m_shaderDefines);
+    m_collisionShader = LoadComputeShader(m_shaderDir + "particle_collision.glsl", m_shaderDefines);
 }
 
 void ParticleWorld::SetupDefault(GLuint billboardShader)
@@ -190,9 +190,9 @@ void ParticleWorld::SetupDefault(GLuint billboardShader)
     assert(m_initialized && "Initialize before SetupDefault");
     assert(billboardShader != 0);
 
-    GLuint spawn = LoadComputeShader(m_shaderDir + "particle_spawn.glsl");
-    GLuint update = LoadComputeShader(m_shaderDir + "particle_update.glsl");
-    GLuint lifetime = LoadComputeShader(m_shaderDir + "particle_lifetime.glsl");
+    GLuint spawn = LoadComputeShader(m_shaderDir + "particle_spawn.glsl", m_shaderDefines);
+    GLuint update = LoadComputeShader(m_shaderDir + "particle_update.glsl", m_shaderDefines);
+    GLuint lifetime = LoadComputeShader(m_shaderDir + "particle_lifetime.glsl", m_shaderDefines);
 
     auto AddNamed = [this](std::unique_ptr<SimStage> stage, const char* name)
     { stage->SetDebugName(name); AddStage(std::move(stage)); };
