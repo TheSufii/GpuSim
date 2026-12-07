@@ -59,6 +59,14 @@ target_include_directories(GpuSim PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
     "${CMAKE_CURRENT_SOURCE_DIR}/include/gpusim")
 target_link_libraries(GpuSim PUBLIC glad_gl glm nlohmann_json)
+
+option(GPUSIM_VULKAN "Build the Vulkan particle backend" OFF)
+if(GPUSIM_VULKAN)
+    find_package(Vulkan REQUIRED)
+    target_sources(GpuSim PRIVATE src/ParticleWorldVk.cpp)
+    target_link_libraries(GpuSim PUBLIC Vulkan::Vulkan)
+    target_compile_definitions(GpuSim PUBLIC GPUSIM_VULKAN)
+endif()
 if(MSVC)
     target_compile_options(GpuSim PRIVATE /utf-8)
 endif()
