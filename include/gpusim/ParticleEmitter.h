@@ -4,7 +4,7 @@
 #include <glm/glm.hpp>
 #include <cstdint>
 
-class ParticleWorld;
+class ParticleWorldBase;
 
 class ParticleEmitter
 {
@@ -65,7 +65,7 @@ public:
     EmitterDesc ToDesc() const;
 
 private:
-    friend class ParticleWorld;
+    friend class ParticleWorldBase;
 
     glm::vec3 m_localOffset = glm::vec3(0.f);
     glm::vec3 m_localDirection = glm::vec3(0, 1, 0);

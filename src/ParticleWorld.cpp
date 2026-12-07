@@ -1,5 +1,4 @@
 #include "ParticleWorld.h"
-#include "ParticleWorldRegistry.h"
 #include "SimBindings.h"
 #include <cassert>
 #include <vector>
@@ -67,8 +66,6 @@ private:
 
 ParticleWorld::~ParticleWorld()
 {
-    if (m_registry) m_registry->Unregister(this);
-
     GLuint bufs[] = { m_deadListBuffer, m_deadCountBuffer, m_sortBuffer,
                       m_sortBufferAlt, m_histogramBuffer, m_sortCountBuffer,
                       m_sortDispatchBuffer, m_emitterBuffer,
@@ -102,6 +99,7 @@ void ParticleWorld::Initialize(uint32_t maxParticles, const char* shaderDir)
         m_shaderDir += '/';
 
     GpuSimulation::Initialize(maxParticles, sizeof(Particle));
+    m_maxParticles = maxParticles;
 
     InitializeDeadList();
     InitializeSortBuffers();
@@ -232,55 +230,12 @@ void ParticleWorld::Finalize()
 
 void ParticleWorld::SetCamera(const glm::mat4& view, const glm::mat4& proj)
 {
-    CameraParams cam{};
-    cam.view = view;
-    cam.proj = proj;
-    cam.invView = glm::inverse(view);
-    cam.invProj = glm::inverse(proj);
-    glNamedBufferSubData(m_cameraUBO, 0, sizeof(CameraParams), &cam);
+    ParticleWorldBase::SetCamera(view, proj);
+    glNamedBufferSubData(m_cameraUBO, 0, sizeof(CameraParams), &m_camera);
 }
 
-ParticleEmitter* ParticleWorld::CreateEmitter()
+void ParticleWorld::ClearGpu()
 {
-    // recycle a freed slot, but only once its longest-lived particles are gone
-    // (particles reference emitters by index, so reusing too early would alias them).
-    for (size_t i = 0; i < m_freeSlots.size(); ++i)
-    {
-        if (m_freeSlots[i].reuseAfter <= m_totalTime)
-        {
-            uint32_t idx = m_freeSlots[i].index;
-            m_freeSlots[i] = m_freeSlots.back();
-            m_freeSlots.pop_back();
-
-            ParticleEmitter* e = m_emitters[idx].get();
-            *e = ParticleEmitter{};               // reset to defaults
-            e->m_index = idx;
-            return e;
-        }
-    }
-
-    // full: a release build would otherwise overflow the emitter buffer and the LUT atlas
-    if (m_emitters.size() >= k_maxEmitters) return nullptr;
-    auto e = std::make_unique<ParticleEmitter>();
-    e->m_index = static_cast<uint32_t>(m_emitters.size());
-    ParticleEmitter* ptr = e.get();
-    m_emitters.push_back(std::move(e));
-    return ptr;
-}
-
-ParticleEmitter* ParticleWorld::CreateEmitter(const EmitterDesc& desc)
-{
-    ParticleEmitter* e = CreateEmitter();
-    if (e) e->Configure(desc);
-    return e;
-}
-
-void ParticleWorld::Clear()
-{
-    m_emitters.clear();
-    m_freeSlots.clear();
-    m_lastSpawnCount = 0;
-
     if (!m_initialized) return;   // CPU-only use (tests): no GPU particles to kill
 
     // lifetime 0 is dead to every stage, so zeroing the pool kills every particle
@@ -297,29 +252,6 @@ void ParticleWorld::Clear()
     glDeleteBuffers(1, &staging);
 
     glClearNamedBufferData(m_deadCountBuffer, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, &m_maxElements);
-}
-
-void ParticleWorld::DestroyEmitter(ParticleEmitter* e)
-{
-    assert(e);
-    e->SetActive(false);
-    // free the slot for reuse once this emitter's particles have all expired
-    m_freeSlots.push_back({ e->GetIndex(), m_totalTime + e->m_maxLifetime });
-}
-
-void ParticleWorld::RegisterWith(ParticleWorldRegistry& registry, const std::string& name)
-{
-    m_name = name;
-    m_registry = &registry;
-    registry.Register(this);
-}
-
-uint32_t ParticleWorld::GetActiveEmitterCount() const
-{
-    uint32_t count = 0;
-    for (const auto& e : m_emitters)
-        if (e->IsActive()) ++count;
-    return count;
 }
 
 uint32_t ParticleWorld::ReadbackAliveCount() const
@@ -361,31 +293,15 @@ uint32_t ParticleWorld::ReadbackAliveCount() const
 uint32_t ParticleWorld::UploadEmitterData(float dt)
 {
     std::vector<GpuEmitterData> data;
-    data.reserve(m_emitters.size());
-
-    uint32_t offset = 0;
-    for (auto& e : m_emitters)
-    {
-        GpuEmitterData d = e->BuildGpuData(dt);
-
-        d.spawnOffset = offset;     // prefix sum so spawn threads find their emitter
-        offset += d.spawnCount;
-        data.push_back(d);
-    }
-
+    uint32_t spawnCount = BuildEmitterData(dt, data);
     if (!data.empty())
         glNamedBufferSubData(m_emitterBuffer, 0, data.size() * sizeof(GpuEmitterData), data.data());
-
-    return offset;   // total spawns this frame
+    return spawnCount;
 }
 
 void ParticleWorld::UploadWorldParams(float dt)
 {
-    WorldParams p{};
-    p.deltaTime = dt;
-    p.time = m_totalTime;
-    p.maxParticles = m_maxElements;
-    p.emitterCount = static_cast<uint32_t>(m_emitters.size());
+    WorldParams p = BuildWorldParams(dt);
     glNamedBufferSubData(m_worldUBO, 0, sizeof(WorldParams), &p);
 }
 
@@ -492,35 +408,12 @@ void ParticleWorld::InitializeLifetimeLUTs()
     glTextureParameteri(m_lutScalar, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
-// Re-evaluate each emitter's curves into its LUT row. Row index = emitter index,
-// so the shaders sample the LUT by the particle's emitterIndex.
-// Only rows whose curves changed since the last bake are evaluated and uploaded
 void ParticleWorld::BakeLifetimeLUTs()
 {
-    const uint32_t rows = static_cast<uint32_t>(m_emitters.size());
-    if (rows == 0) return;
-
-    // RGBA16F rows uploaded as float (GL converts to half). Colour allows >1 for
-    // HDR/emissive; scalar packs size in R with GBA reserved for future curves.
-    std::vector<glm::vec4> colour(k_lutWidth);
-    std::vector<glm::vec4> scalar(k_lutWidth);
-
-    for (uint32_t e = 0; e < rows; ++e)
-    {
-        ParticleEmitter& em = *m_emitters[e];
-        if (!em.m_lutDirty) continue;
-        em.m_lutDirty = false;
-
-        for (uint32_t i = 0; i < k_lutWidth; ++i)
-        {
-            float t = (k_lutWidth > 1) ? float(i) / float(k_lutWidth - 1) : 0.f;
-            colour[i] = glm::max(EvalGradient(em.m_colourOverLife, em.m_colourStopCount, t), 0.f); // clamp negatives only
-            scalar[i] = glm::vec4(EvalCurve(em.m_sizeOverLife, em.m_sizeKeyCount, t), 0.f, 0.f, 0.f);
-        }
-
-        glTextureSubImage2D(m_lutColour, 0, 0, e, k_lutWidth, 1, GL_RGBA, GL_FLOAT, colour.data());
-        glTextureSubImage2D(m_lutScalar, 0, 0, e, k_lutWidth, 1, GL_RGBA, GL_FLOAT, scalar.data());
-    }
+    BakeDirtyLutRows([this](uint32_t row, const glm::vec4* colour, const glm::vec4* scalar) {
+        glTextureSubImage2D(m_lutColour, 0, 0, row, k_lutWidth, 1, GL_RGBA, GL_FLOAT, colour);
+        glTextureSubImage2D(m_lutScalar, 0, 0, row, k_lutWidth, 1, GL_RGBA, GL_FLOAT, scalar);
+    });
 }
 
 void ParticleWorld::Render()

@@ -50,6 +50,7 @@ add_library(GpuSim STATIC
     src/GpuSimulation.cpp
     src/ParticleEmitter.cpp
     src/ParticleWorld.cpp
+    src/ParticleWorldBase.cpp
     src/ParticleWorldRegistry.cpp
     src/ShaderPreprocessor.cpp)
 
@@ -71,12 +72,19 @@ if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
     find_package(OpenGL REQUIRED)
 
-    add_library(SDL3 STATIC IMPORTED)
-    set_target_properties(SDL3 PROPERTIES
-        IMPORTED_LOCATION_DEBUG       "${TP}/SDL3/lib_debug/SDL3.lib"
-        IMPORTED_LOCATION_RELEASE     "${TP}/SDL3/lib_release/SDL3.lib"
-        IMPORTED_LOCATION             "${TP}/SDL3/lib_release/SDL3.lib"
-        INTERFACE_INCLUDE_DIRECTORIES "${TP}/SDL3/include")
+    if(WIN32)
+        add_library(SDL3 STATIC IMPORTED)
+        set_target_properties(SDL3 PROPERTIES
+            IMPORTED_LOCATION_DEBUG "${TP}/SDL3/lib_debug/SDL3.lib"
+            IMPORTED_LOCATION_RELEASE "${TP}/SDL3/lib_release/SDL3.lib"
+            IMPORTED_LOCATION "${TP}/SDL3/lib_release/SDL3.lib"
+            INTERFACE_INCLUDE_DIRECTORIES "${TP}/SDL3/include"
+        )
+    else()
+        find_package(SDL3 REQUIRED CONFIG)
+        add_library(SDL3 INTERFACE)
+        target_link_libraries(SDL3 INTERFACE SDL3::SDL3)
+    endif()
 
     add_library(stb INTERFACE)
     target_include_directories(stb INTERFACE "${TP}/stb")
@@ -126,7 +134,9 @@ if(PROJECT_IS_TOP_LEVEL)
 
 
     install(TARGETS GpuSimLab RUNTIME DESTINATION .)
-    install(FILES "${TP}/SDL3/SDL3.dll" DESTINATION .)
+    if(WIN32)
+        install(FILES "${TP}/SDL3/SDL3.dll" DESTINATION .)
+    endif()
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/shaders/"    DESTINATION shaders)
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/lab/assets/" DESTINATION assets)
     if(MSVC AND NOT GPUSIM_STATIC_CRT)

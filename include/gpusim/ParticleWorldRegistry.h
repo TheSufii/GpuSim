@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 
-class ParticleWorld;
+class ParticleWorldBase;
 
 // Lightweight, non-owning registry of live ParticleWorlds.
 //
@@ -11,12 +11,12 @@ class ParticleWorld;
 class ParticleWorldRegistry
 {
 public:
-    void Register(ParticleWorld* world);
-    void Unregister(ParticleWorld* world);
+    void Register(ParticleWorldBase* world);
+    void Unregister(ParticleWorldBase* world);
 
-    const std::vector<ParticleWorld*>& Worlds() const { return m_worlds; }
+    const std::vector<ParticleWorldBase*>& Worlds() const { return m_worlds; }
     size_t Count() const { return m_worlds.size(); }
 
 private:
-    std::vector<ParticleWorld*> m_worlds;
+    std::vector<ParticleWorldBase*> m_worlds;
 };
