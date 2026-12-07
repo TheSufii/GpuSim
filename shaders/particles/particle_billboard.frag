@@ -3,15 +3,25 @@
 
 layout(std430, binding = BIND_EMITTERS) readonly buffer EmitterBuf { EmitterData emitters[]; };
 
-layout(binding = 0) uniform sampler2D      u_depthBuffer;    // DepthTextureUnit
-layout(binding = 1) uniform sampler2DArray u_particleTex;    // ParticleTextureUnit
-layout(binding = 2) uniform sampler2D      u_lutColour;      // colour+alpha over life (LutColourUnit)
+layout(TEX_SET binding = 0) uniform sampler2D u_depthBuffer;    // DepthTextureUnit
+layout(TEX_SET binding = 1) uniform sampler2DArray u_particleTex;    // ParticleTextureUnit
+layout(TEX_SET binding = 2) uniform sampler2D u_lutColour;      // colour+alpha over life (LutColourUnit)
 
+#ifdef VULKAN
+layout(push_constant) uniform Push {
+    uint u_hasTextureArray;
+    uint u_softEnabled;
+    float u_near;
+    float u_far;
+    float u_softFadeDist;
+};
+#else
 uniform uint  u_hasTextureArray;
 uniform uint  u_softEnabled;
 uniform float u_near;
 uniform float u_far;
 uniform float u_softFadeDist;
+#endif
 
 in vec2  v_uv;
 in float v_lifeRatio;
@@ -23,8 +33,8 @@ out vec4 fragColour;
 
 float linearize(float d)   // depth-buffer [0,1] -> positive view distance
 {
-    float z = d * 2.0 - 1.0;
-    return (2.0 * u_near * u_far) / (u_far + u_near - z * (u_far - u_near));
+    vec4 v = u_invProj * vec4(0.0, 0.0, depthToNdc(d), 1.0);
+    return -v.z / v.w;
 }
 
 void main()

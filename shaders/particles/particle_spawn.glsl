@@ -7,7 +7,11 @@ layout(std430, binding = BIND_DEADLIST)  buffer DeadListBuf { uint deadList[]; }
 layout(std430, binding = BIND_DEADCOUNT) coherent buffer DeadCountBuf { uint deadCount; };
 layout(std430, binding = BIND_EMITTERS)  readonly buffer EmitterBuf { EmitterData emitters[]; };
 
-uniform uint  u_spawnCount;
+#ifdef VULKAN
+layout(push_constant) uniform Push { uint u_spawnCount; };
+#else
+uniform uint u_spawnCount;
+#endif
 
 void main()
 {

@@ -7,11 +7,11 @@ layout(std430, binding = BIND_EMITTERS)  readonly buffer EmitterBuf { EmitterDat
 layout(std430, binding = BIND_DEADLIST)  buffer DeadListBuf { uint deadList[]; };
 layout(std430, binding = BIND_DEADCOUNT) coherent buffer DeadCountBuf { uint deadCount; };
 
-layout(binding = 0) uniform sampler2D u_depthBuffer;   // DepthTextureUnit
+layout(TEX_SET binding = 0) uniform sampler2D u_depthBuffer;   // DepthTextureUnit
 
 vec3 worldFromUV(vec2 uv, float d)
 {
-    vec4 clip = vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+    vec4 clip = vec4(uv * 2.0 - 1.0, depthToNdc(d), 1.0);
     vec4 v = u_invProj * clip; v /= v.w;
     return (u_invView * v).xyz;
 }
@@ -37,7 +37,7 @@ void main()
 
     vec2  uv         = ndc.xy * 0.5 + 0.5;
     float sceneDepth = texture(u_depthBuffer, uv).r;
-    float partDepth  = ndc.z * 0.5 + 0.5;
+    float partDepth = ndcToDepth(ndc.z);
 
     if (partDepth <= sceneDepth)      return;   // in front of geometry, no contact
 

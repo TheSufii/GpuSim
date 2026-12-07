@@ -5,7 +5,7 @@ layout(std430, binding = BIND_PARTICLES) readonly buffer ParticleBuf { Particle 
 layout(std430, binding = BIND_SORTKEYS)  readonly buffer SortBuf { SortEntry sortKeys[]; };
 layout(std430, binding = BIND_EMITTERS)  readonly buffer EmitterBuf { EmitterData emitters[]; };
 
-layout(binding = 3) uniform sampler2D u_lutScalar;   // size-over-life LUT (LutScalarUnit)
+layout(TEX_SET binding = 3) uniform sampler2D u_lutScalar;   // size-over-life LUT (LutScalarUnit)
 
 out vec2  v_uv;
 out float v_lifeRatio;   // 0 = just born, 1 = dying
@@ -22,8 +22,8 @@ const vec2 UV[6] = vec2[](
 
 void main()
 {
-    uint sorted = uint(gl_VertexID) / 6u;
-    uint corner = uint(gl_VertexID) % 6u;
+    uint sorted = uint(VERTEX_ID) / 6u;
+    uint corner = uint(VERTEX_ID) % 6u;
 
     uint pIndex = sortKeys[sorted].particleIndex;    //sorted back-to-front
     Particle p  = particles[pIndex];

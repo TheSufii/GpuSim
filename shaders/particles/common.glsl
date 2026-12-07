@@ -13,6 +13,24 @@
 #define BIND_CAMERA_UBO     0
 #define BIND_WORLD_UBO      1
 
+#ifdef VULKAN
+#define UBO_SET set = 1,
+#define TEX_SET set = 2,
+#define VERTEX_ID gl_VertexIndex
+#else
+#define UBO_SET
+#define TEX_SET
+#define VERTEX_ID gl_VertexID
+#endif
+
+#if defined(VULKAN) || defined(GPUSIM_DEPTH_ZERO_TO_ONE)
+float depthToNdc(float d) { return d; }
+float ndcToDepth(float z) { return z; }
+#else
+float depthToNdc(float d) { return d * 2.0 - 1.0; }
+float ndcToDepth(float z) { return z * 0.5 + 0.5; }
+#endif
+
 // ---- constants / sentinels (mirror ParticleTypes.h) ----
 #define NO_TEXTURE     0xFFFFFFFFu
 #define BLEND_ADDITIVE 0u
@@ -89,7 +107,7 @@ struct SortEntry { uint particleIndex; uint depthBits; };
 struct DrawCommand { uint count; uint instanceCount; uint first; uint baseInstance; };
 
 // ---- camera (std140 UBO) ----
-layout(std140, binding = BIND_CAMERA_UBO) uniform CameraUBO
+layout(std140, UBO_SET binding = BIND_CAMERA_UBO) uniform CameraUBO
 {
     mat4 u_view;
     mat4 u_proj;
@@ -97,7 +115,7 @@ layout(std140, binding = BIND_CAMERA_UBO) uniform CameraUBO
     mat4 u_invProj;
 };
 
-layout(std140, binding = BIND_WORLD_UBO) uniform WorldUBO
+layout(std140, UBO_SET binding = BIND_WORLD_UBO) uniform WorldUBO
 {
     float u_deltaTime;
     float u_time;

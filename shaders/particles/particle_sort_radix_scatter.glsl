@@ -7,8 +7,12 @@ layout(std430, binding = BIND_SORTKEYS_ALT) buffer SortAltBuf { SortEntry sortKe
 layout(std430, binding = BIND_HISTOGRAM)    readonly buffer HistBuf { uint histogram[]; };
 layout(std430, binding = BIND_SORTCOUNT)    readonly buffer SortCountBuf { uint sortCount; };
 
+#ifdef VULKAN
+layout(push_constant) uniform Push { uint u_bitShift; uint u_pingPong; };
+#else
 uniform uint u_bitShift;
 uniform uint u_pingPong;
+#endif
 
 shared uint s_digit[256];
 
